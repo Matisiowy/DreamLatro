@@ -1,5 +1,13 @@
 TARGET = dreamlatro.elf
-OBJS = src/main.o
+
+OBJS = \
+	src/main.o \
+	src/game.o \
+	src/deck.o \
+	src/poker.o \
+	src/joker.o \
+	src/shop.o \
+	src/renderer.o
 
 all: $(TARGET)
 

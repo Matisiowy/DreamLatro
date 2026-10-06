@@ -13,3 +13,4 @@ dist/
 *~
 src/main-v002.c
 src/main-before-*.c
+backups/
