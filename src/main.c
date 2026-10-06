@@ -85,6 +85,7 @@ int main(int argc, char **argv) {
             }
         }
 
+        game_update(&game);
         renderer_draw(&game);
     }
 

@@ -6,6 +6,7 @@
 #include "poker.h"
 #include "joker.h"
 #include "shop.h"
+#include "scoring.h"
 
 typedef enum {
     SCREEN_BLIND = 0,
@@ -38,9 +39,12 @@ typedef struct {
 
     GameScreen screen;
     Shop shop;
+
+    ScoringState scoring;
 } Game;
 
 void game_init(Game *game);
+void game_update(Game *game);
 
 void game_move_left(Game *game);
 void game_move_right(Game *game);

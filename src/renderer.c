@@ -350,8 +350,14 @@ static void render_jokers(
         if(game->jokers.triggered[i]) {
             body_color =
                 0xff7550a8;
+        }
 
-            y -= 5.0f;
+        if(game->scoring.phase == SCORE_JOKER &&
+           game->scoring.active_joker == i) {
+            body_color =
+                0xffa66cff;
+
+            y -= 10.0f;
         }
 
         draw_rect(
@@ -661,8 +667,20 @@ static void render_cards(
 
         float y = 320.0f;
 
-        if(game->hand[i].selected)
+        const Card *card =
+            &game->hand[i];
+
+        if(game->scoring.phase != SCORE_IDLE)
+            card =
+                &game->scoring.played_hand[i];
+
+        if(card->selected)
             y -= 18.0f;
+
+        if(game->scoring.phase == SCORE_CARD &&
+           game->scoring.active_card == i) {
+            y -= 14.0f;
+        }
 
         draw_rect(
             x + 4,
@@ -683,15 +701,15 @@ static void render_cards(
         );
 
         uint32_t color =
-            (game->hand[i].suit == SUIT_HEARTS ||
-             game->hand[i].suit == SUIT_DIAMONDS)
+            (card->suit == SUIT_HEARTS ||
+             card->suit == SUIT_DIAMONDS)
             ? 0xffd93636
             : 0xff202020;
 
         char rank[3];
 
         rank_string(
-            game->hand[i].rank,
+            card->rank,
             rank
         );
 
@@ -707,7 +725,7 @@ static void render_cards(
         draw_suit(
             x + 19,
             y + 35,
-            game->hand[i].suit,
+            card->suit,
             5.0f,
             4.0f
         );
@@ -720,6 +738,158 @@ static void render_cards(
                 5,
                 5.0f,
                 0xffffcc00
+            );
+        }
+    }
+}
+
+static void render_scoring(
+    const Game *game
+) {
+    if(game->scoring.phase == SCORE_IDLE)
+        return;
+
+    char buf[32];
+
+    /*
+       Dark scoring panel.
+    */
+    draw_rect(
+        345, 105,
+        265, 105,
+        3.0f,
+        0xdd10251f
+    );
+
+    draw_text(
+        360, 117,
+        poker_hand_name(
+            game->scoring.final_result.hand
+        ),
+        2,
+        5,
+        0xffffd65a
+    );
+
+    int_to_string(
+        game->scoring.display_chips,
+        buf
+    );
+
+    draw_text(
+        360, 150,
+        buf,
+        4,
+        5,
+        0xff8ab6ff
+    );
+
+    draw_text(
+        425, 150,
+        "X",
+        4,
+        5,
+        0xffffffff
+    );
+
+    int_to_string(
+        game->scoring.display_mult,
+        buf
+    );
+
+    draw_text(
+        455, 150,
+        buf,
+        4,
+        5,
+        0xffff6c6c
+    );
+
+    if(game->scoring.phase == SCORE_TOTAL ||
+       game->scoring.phase == SCORE_FINISHED) {
+
+        draw_text(
+            500, 150,
+            "=",
+            4,
+            5,
+            0xffffffff
+        );
+
+        int_to_string(
+            game->scoring.display_gain,
+            buf
+        );
+
+        draw_text(
+            530, 150,
+            buf,
+            4,
+            5,
+            0xffffd65a
+        );
+    }
+
+    if(game->scoring.phase == SCORE_CARD &&
+       game->scoring.active_card >= 0) {
+
+        int index =
+            game->scoring.active_card;
+
+        draw_text(
+            360, 185,
+            "CARD +",
+            2,
+            5,
+            0xff8ab6ff
+        );
+
+        int_to_string(
+            game->scoring.card_chip_value[index],
+            buf
+        );
+
+        draw_text(
+            445, 185,
+            buf,
+            2,
+            5,
+            0xffffffff
+        );
+    }
+
+    if(game->scoring.phase == SCORE_JOKER &&
+       game->scoring.active_joker >= 0) {
+
+        int index =
+            game->scoring.active_joker;
+
+        draw_text(
+            360, 185,
+            joker_name(
+                game->jokers.slots[index].type
+            ),
+            2,
+            5,
+            0xffd3b5ff
+        );
+
+        if(game->jokers.mult_added[index]) {
+            draw_text(
+                470, 185,
+                "+MULT",
+                1,
+                5,
+                0xffff6c6c
+            );
+        }
+        else if(game->jokers.chips_added[index]) {
+            draw_text(
+                470, 185,
+                "+CHIPS",
+                1,
+                5,
+                0xff8ab6ff
             );
         }
     }
@@ -832,7 +1002,8 @@ static void render_hud(
         0xffffffff
     );
 
-    if(game->last_result.hand != HAND_NONE) {
+    if(game->last_result.hand != HAND_NONE &&
+       game->scoring.phase == SCORE_IDLE) {
         draw_text(
             28, 155,
             poker_hand_name(
@@ -893,7 +1064,8 @@ static void render_hud(
         );
     }
 
-    if(game->round_state == ROUND_PLAYING) {
+    if(game->round_state == ROUND_PLAYING &&
+       game->scoring.phase == SCORE_IDLE) {
         draw_text(
             28, 450,
             "A SELECT",
@@ -940,7 +1112,10 @@ static void render_hud(
             0xffffffff
         );
     }
-    else {
+    else if(
+        game->round_state ==
+        ROUND_FAILED
+    ) {
         draw_rect(
             105, 395,
             430, 58,
@@ -1040,6 +1215,7 @@ void renderer_draw(
         render_hud(game);
         render_jokers(game);
         render_cards(game);
+        render_scoring(game);
     }
 
     pvr_list_finish();

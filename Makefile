@@ -7,6 +7,7 @@ OBJS = \
 	src/poker.o \
 	src/joker.o \
 	src/shop.o \
+	src/scoring.o \
 	src/renderer.o
 
 all: $(TARGET)

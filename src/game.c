@@ -49,6 +49,10 @@ static void start_blind(
     game->round_state = ROUND_PLAYING;
     game->screen = SCREEN_BLIND;
 
+    scoring_init(
+        &game->scoring
+    );
+
     clear_result(game);
 
     deck_create(&game->deck);
@@ -119,6 +123,9 @@ void game_move_left(Game *game) {
     if(game->round_state != ROUND_PLAYING)
         return;
 
+    if(game->scoring.phase != SCORE_IDLE)
+        return;
+
     game->cursor--;
 
     if(game->cursor < 0)
@@ -134,6 +141,9 @@ void game_move_right(Game *game) {
     if(game->round_state != ROUND_PLAYING)
         return;
 
+    if(game->scoring.phase != SCORE_IDLE)
+        return;
+
     game->cursor++;
 
     if(game->cursor >= HAND_SIZE)
@@ -147,6 +157,9 @@ void game_toggle_card(Game *game) {
     }
 
     if(game->round_state != ROUND_PLAYING)
+        return;
+
+    if(game->scoring.phase != SCORE_IDLE)
         return;
 
     Card *card =
@@ -169,6 +182,9 @@ void game_discard(Game *game) {
     }
 
     if(game->round_state != ROUND_PLAYING)
+        return;
+
+    if(game->scoring.phase != SCORE_IDLE)
         return;
 
     if(game->selected_count == 0)
@@ -217,33 +233,103 @@ void game_play(Game *game) {
     if(game->hands_left <= 0)
         return;
 
-    game->last_result =
+    if(game->scoring.phase != SCORE_IDLE)
+        return;
+
+    /*
+       First evaluate pure poker.
+    */
+    PokerResult base_result =
         poker_evaluate(game->hand);
 
     /*
-       Base poker result -> Joker pipeline.
+       Copy it and apply Jokers to obtain the
+       eventual final result.
     */
+    game->last_result =
+        base_result;
+
     joker_apply_all(
         &game->jokers,
         game->hand,
         &game->last_result
     );
 
-    game->score +=
-        game->last_result.gain;
+    /*
+       Do NOT add score yet.
+       Begin animated scoring sequence.
+    */
+    scoring_begin(
+        &game->scoring,
+        game->hand,
+        &game->jokers,
+        &base_result,
+        &game->last_result
+    );
+}
 
-    game->hands_left--;
+void game_update(Game *game) {
+    if(game->screen != SCREEN_BLIND)
+        return;
 
-    replace_selected(game);
+    if(game->scoring.phase == SCORE_IDLE)
+        return;
 
-    if(game->score >= game->blind_target) {
-        game->round_state =
-            ROUND_CLEARED;
+    if(game->scoring.phase == SCORE_FINISHED &&
+       game->scoring.finished) {
+
+        /*
+           Animation is complete.
+           NOW transfer points into blind score.
+        */
+        game->score +=
+            game->scoring.pending_gain;
+
+        game->hands_left--;
+
+        replace_selected(game);
+
+        scoring_init(
+            &game->scoring
+        );
+
+        if(game->score >= game->blind_target) {
+            game->round_state =
+                ROUND_CLEARED;
+
+            /*
+               Blind is over.
+               Gameplay remains frozen until START.
+            */
+            scoring_init(
+                &game->scoring
+            );
+        }
+        else if(game->hands_left <= 0) {
+            game->round_state =
+                ROUND_FAILED;
+
+            /*
+               Run is dead.
+               Completely stop the scoring/gameplay state.
+            */
+            scoring_init(
+                &game->scoring
+            );
+
+            game->selected_count = 0;
+
+            for(int i = 0; i < HAND_SIZE; i++)
+                game->hand[i].selected = 0;
+        }
+
+        return;
     }
-    else if(game->hands_left <= 0) {
-        game->round_state =
-            ROUND_FAILED;
-    }
+
+    scoring_update(
+        &game->scoring,
+        &game->jokers
+    );
 }
 
 void game_shop_left(Game *game) {
