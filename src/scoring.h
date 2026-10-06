@@ -70,6 +70,12 @@ typedef struct {
     int timer;
 
     /*
+       Number of frames elapsed in the current animation step.
+       Renderer uses this for bounce/pulse/floating text.
+    */
+    int phase_frame;
+
+    /*
        Final score waiting to be transferred to blind score.
     */
     int pending_gain;

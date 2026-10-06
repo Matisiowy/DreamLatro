@@ -103,6 +103,7 @@ void scoring_begin(
 
     state->timer =
         HAND_BASE_FRAMES;
+    state->phase_frame = 0;
 }
 
 void scoring_update(
@@ -116,6 +117,7 @@ void scoring_update(
 
     if(state->timer > 0) {
         state->timer--;
+        state->phase_frame++;
         return;
     }
 
@@ -140,6 +142,7 @@ void scoring_update(
 
                 state->timer =
                     CARD_FRAMES;
+                state->phase_frame = 0;
             }
             else if(state->joker_count > 0) {
                 state->phase =
@@ -161,6 +164,7 @@ void scoring_update(
 
                 state->timer =
                     JOKER_FRAMES;
+                state->phase_frame = 0;
             }
             else {
                 state->phase =
@@ -175,6 +179,7 @@ void scoring_update(
 
                 state->timer =
                     TOTAL_FRAMES;
+                state->phase_frame = 0;
             }
 
             break;
@@ -197,6 +202,7 @@ void scoring_update(
 
                 state->timer =
                     CARD_FRAMES;
+                state->phase_frame = 0;
             }
             else {
                 state->active_card = -1;
@@ -221,6 +227,7 @@ void scoring_update(
 
                     state->timer =
                         JOKER_FRAMES;
+                    state->phase_frame = 0;
                 }
                 else {
                     state->phase =
@@ -232,6 +239,7 @@ void scoring_update(
 
                     state->timer =
                         TOTAL_FRAMES;
+                    state->phase_frame = 0;
                 }
             }
 
@@ -259,6 +267,7 @@ void scoring_update(
 
                 state->timer =
                     JOKER_FRAMES;
+                state->phase_frame = 0;
             }
             else {
                 state->active_joker = -1;
@@ -272,6 +281,7 @@ void scoring_update(
 
                 state->timer =
                     TOTAL_FRAMES;
+                state->phase_frame = 0;
             }
 
             break;
