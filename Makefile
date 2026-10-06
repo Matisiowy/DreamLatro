@@ -13,7 +13,9 @@ OBJS = \
 
 ASSET_OBJS = \
 	jokers_atlas.o \
-	cards_atlas.o
+	cards_atlas.o \
+	menu_atlas_a.o \
+	menu_atlas_b.o
 
 all: $(TARGET)
 
@@ -31,6 +33,13 @@ jokers_atlas.o: assets/dreamcast/jokers_atlas.dt
 cards_atlas.o: assets/dreamcast/cards_atlas.dt
 	$(KOS_BASE)/utils/bin2o/bin2o $< cards_atlas_dt $@
 
+menu_atlas_a.o: assets/dreamcast/menu_atlas_a.dt
+	$(KOS_BASE)/utils/bin2o/bin2o $< menu_atlas_a_dt $@
+
+menu_atlas_b.o: assets/dreamcast/menu_atlas_b.dt
+	$(KOS_BASE)/utils/bin2o/bin2o $< menu_atlas_b_dt $@
+
 run: $(TARGET)
 	@echo "Built: $(TARGET)"
 	@ls -lh $(TARGET)
+

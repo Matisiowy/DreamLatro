@@ -1,8 +1,10 @@
 #include "renderer.h"
 #include "texture.h"
+#include "generated/menu_atlas_v2.h"
 
 #include <dc/pvr.h>
 #include <stdint.h>
+#include <string.h>
 
 typedef struct {
     char c;
@@ -49,6 +51,8 @@ static const Glyph glyphs[] = {
     {'Z',{7,1,2,4,7}},
 
     {'-',{0,0,7,0,0}},
+    {'>',{4,2,1,2,4}},
+    {'<',{1,2,4,2,1}},
     {'/',{1,1,2,4,4}},
     {'=',{0,7,0,7,0}},
     {'$',{3,6,3,3,6}},
@@ -2378,6 +2382,480 @@ static void render_texture_pass(
     );
 }
 
+
+
+static void draw_text_centered(
+    float center_x,
+    float y,
+    const char *text,
+    float scale,
+    float z,
+    uint32_t color
+) {
+    /*
+     * draw_text() przesuwa kursor dokładnie o:
+     *     scale * 4 px
+     * na każdy znak.
+     */
+    float width =
+        strlen(text) *
+        scale *
+        4.0f;
+
+    draw_text(
+        center_x - width * 0.5f,
+        y,
+        text,
+        scale,
+        z,
+        color
+    );
+}
+
+
+
+static void render_main_menu(
+    const Game *game
+) {
+    for(int i = 0; i < 7; i++) {
+        draw_rect(
+            0,
+            24.0f + i * 72.0f,
+            640,
+            1,
+            1,
+            0xff163c30
+        );
+    }
+
+    const char *items[3] = {
+        "NEW RUN",
+        "OPTIONS",
+        "CREDITS"
+    };
+
+    /*
+     * Środki graficznych buttonów:
+     *
+     * y=230 h=58 -> center 259
+     * y=292 h=58 -> center 321
+     * y=354 h=58 -> center 383
+     *
+     * Font scale 3 ma około 15 px wysokości,
+     * więc baseline dajemy ~7 px ponad środek.
+     */
+    const float text_y[3] = {
+        252,
+        314,
+        376
+    };
+
+    for(int i = 0; i < 3; i++) {
+        draw_text_centered(
+            320,
+            text_y[i],
+            items[i],
+            3,
+            30,
+            game->menu_cursor == i
+                ? 0xffffffff
+                : 0xffe5eee9
+        );
+    }
+
+    draw_text(
+        126,
+        432,
+        "SELECT",
+        2,
+        30,
+        0xff77d9aa
+    );
+
+    draw_text(
+        290,
+        432,
+        "BACK",
+        2,
+        30,
+        0xffef6b76
+    );
+
+    draw_text(
+        438,
+        432,
+        "QUICK START",
+        2,
+        30,
+        0xffffdf70
+    );
+
+    draw_text_centered(
+        320,
+        462,
+        "MATEUSZ OBIREK 2026",
+        2,
+        30,
+        0xff789b8c
+    );
+}
+
+
+
+
+
+
+
+
+
+static void render_options(
+    const Game *game
+) {
+    (void)game;
+
+    draw_text_centered(
+        320, 43,
+        "OPTIONS",
+        5, 30,
+        0xffffdf70
+    );
+
+    draw_text_centered(
+        485, 177,
+        "CONTROLS",
+        2, 30,
+        0xffffdf70
+    );
+
+    const char *labels[5] = {
+        "SELECT",
+        "BACK",
+        "DISCARD",
+        "PLAY HAND",
+        "QUICK START"
+    };
+
+    const float ys[5] = {
+        211,
+        244,
+        277,
+        310,
+        343
+    };
+
+    for(int i = 0; i < 5; i++) {
+        draw_text(
+            432,
+            ys[i],
+            labels[i],
+            2, 30,
+            0xffe0ebe6
+        );
+    }
+
+    draw_text_centered(
+        320, 430,
+        "B - RETURN TO MENU",
+        2, 30,
+        0xffef6b76
+    );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+static void render_credits(
+    const Game *game
+) {
+    (void)game;
+
+    draw_text_centered(
+        320, 31,
+        "DREAMLATRO",
+        5, 30,
+        0xffffdf70
+    );
+
+    draw_text_centered(
+        320, 75,
+        "A BALATRO-INSPIRED GAME",
+        2, 30,
+        0xffd2e5dc
+    );
+
+    draw_text_centered(
+        320, 97,
+        "FOR SEGA DREAMCAST",
+        2, 30,
+        0xff72cfa6
+    );
+
+    draw_text_centered(
+        320, 168,
+        "PROGRAMMING",
+        2, 30,
+        0xffffdf70
+    );
+
+    draw_text_centered(
+        320, 195,
+        "MATEUSZ OBIREK",
+        2, 30,
+        0xffffffff
+    );
+
+    draw_text_centered(
+        320, 265,
+        "GRAPHICS",
+        2, 30,
+        0xffffdf70
+    );
+
+    draw_text_centered(
+        320, 292,
+        "INSPIRED BY BALATRO",
+        2, 30,
+        0xffffffff
+    );
+
+    draw_text_centered(
+        320, 368,
+        "MATEUSZ OBIREK 2026",
+        2, 30,
+        0xff8fa99e
+    );
+
+    draw_text_centered(
+        320, 430,
+        "B - BACK",
+        2, 30,
+        0xffef6b76
+    );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static void render_menu_texture_pass(
+    const Game *game
+) {
+    if(!texture_menu_ready())
+        return;
+
+if(game->screen == SCREEN_MENU) {
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_LOGO,
+            140, 24,
+            360, 190,
+            12
+        );
+
+        const float by[3] = {
+            230,
+            292,
+            354
+        };
+
+        for(int i = 0; i < 3; i++) {
+            texture_draw_menu_sprite(
+                game->menu_cursor == i
+                    ? MENU_SPRITE_BUTTON_SELECTED
+                    : MENU_SPRITE_BUTTON_NORMAL,
+                195,
+                by[i],
+                250,
+                58,
+                15
+            );
+        }
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_A,
+            91, 419,
+            27, 28,
+            20
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_B,
+            255, 419,
+            26, 28,
+            20
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_START,
+            382, 422,
+            48, 23,
+            20
+        );
+    }
+
+    /*
+     * OPTIONS
+     */
+    
+
+    else if(game->screen == SCREEN_OPTIONS) {
+
+        /*
+         * Delikatne rays za kontrolerem/panelem.
+         */
+
+        /*
+         * Dreamcast pad.
+         */
+        texture_draw_menu_sprite(
+            MENU_SPRITE_DREAMCAST_PAD,
+            50, 165,
+            290, 235,
+            10
+        );
+
+        /*
+         * PANEL_TALL w proporcji zbliżonej
+         * do natywnego 200x229.
+         */
+        texture_draw_menu_sprite(
+            MENU_SPRITE_PANEL_TALL,
+            375, 158,
+            220, 252,
+            9
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_A,
+            392, 201,
+            25, 26,
+            20
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_B,
+            392, 234,
+            25, 26,
+            20
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_X,
+            392, 267,
+            25, 26,
+            20
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_Y,
+            392, 300,
+            25, 26,
+            20
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_BTN_START,
+            385, 337,
+            36, 17,
+            20
+        );
+    }
+
+    else if(game->screen == SCREEN_CREDITS) {
+
+        /*
+         * Sparkles są tylko tłem nagłówka.
+         */
+        texture_draw_menu_sprite(
+            MENU_SPRITE_SPARKLES,
+            205, 38,
+            230, 49,
+            5
+        );
+
+        /*
+         * DWA osobne panele.
+         * PANEL_WIDE ma natywnie 470x131,
+         * więc teraz zachowujemy jego charakter.
+         */
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_PANEL_WIDE,
+            160, 145,
+            320, 89,
+            9
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_PANEL_WIDE,
+            160, 242,
+            320, 89,
+            9
+        );
+
+        /*
+         * Dekoracje po bokach.
+         */
+        texture_draw_menu_sprite(
+            MENU_SPRITE_CARD_FAN,
+            38, 178,
+            105, 83,
+            8
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_CARD_BACK,
+            517, 178,
+            58, 83,
+            8
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_CHIP_RED,
+            74, 323,
+            52, 47,
+            8
+        );
+
+        texture_draw_menu_sprite(
+            MENU_SPRITE_CHIP_BLACK,
+            514, 323,
+            52, 47,
+            8
+        );
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
 void renderer_init(void) {
     pvr_init_defaults();
 
@@ -2428,7 +2906,16 @@ void renderer_draw(
         0xff0d251d
     );
 
-    if(game->screen == SCREEN_SHOP) {
+    if(game->screen == SCREEN_MENU) {
+        render_main_menu(game);
+    }
+    else if(game->screen == SCREEN_OPTIONS) {
+        render_options(game);
+    }
+    else if(game->screen == SCREEN_CREDITS) {
+        render_credits(game);
+    }
+    else if(game->screen == SCREEN_SHOP) {
         render_shop(game);
     }
     else {
@@ -2448,6 +2935,7 @@ void renderer_draw(
     pvr_list_begin(PVR_LIST_TR_POLY);
 
     render_texture_pass(game);
+    render_menu_texture_pass(game);
 
     pvr_list_finish();
 
