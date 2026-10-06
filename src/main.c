@@ -56,6 +56,18 @@ static int last_chips = 0;
 static int last_mult = 0;
 static int last_gain = 0;
 
+/* Cards from the previous played hand which actually scored. */
+static int last_scoring[HAND_SIZE] = {0};
+
+typedef enum {
+    ROUND_PLAYING = 0,
+    ROUND_CLEARED,
+    ROUND_FAILED
+} RoundState;
+
+static RoundState round_state = ROUND_PLAYING;
+static int blind_number = 1;
+
 /* =========================================================
    DRAWING
    ========================================================= */
@@ -140,6 +152,7 @@ static const Glyph glyphs[] = {
 
     {'-',{0,0,7,0,0}},
     {'/',{1,1,2,4,4}},
+    {'=',{0,7,0,7,0}},
     {' ',{0,0,0,0,0}}
 };
 
@@ -259,6 +272,28 @@ static void deal_hand(void) {
         hand[i] = draw_card();
 }
 
+static void sort_hand_by_rank(void) {
+    for(int i = 0; i < HAND_SIZE - 1; i++) {
+        for(int j = i + 1; j < HAND_SIZE; j++) {
+            int swap = 0;
+
+            if(hand[j].rank < hand[i].rank) {
+                swap = 1;
+            }
+            else if(hand[j].rank == hand[i].rank &&
+                    hand[j].suit < hand[i].suit) {
+                swap = 1;
+            }
+
+            if(swap) {
+                Card tmp = hand[i];
+                hand[i] = hand[j];
+                hand[j] = tmp;
+            }
+        }
+    }
+}
+
 static void replace_selected(void) {
     for(int i = 0; i < HAND_SIZE; i++) {
         if(hand[i].selected)
@@ -266,25 +301,36 @@ static void replace_selected(void) {
     }
 
     selected_count = 0;
+    sort_hand_by_rank();
 }
 
 /* =========================================================
    POKER
    ========================================================= */
 
-static PokerHand evaluate_selected(int *chips, int *mult) {
-    Card cards[MAX_SELECTED];
-    int n = 0;
+static int card_chip_value(int rank) {
+    if(rank == 14)
+        return 11;
 
+    if(rank >= 10)
+        return 10;
+
+    return rank;
+}
+
+static PokerHand evaluate_selected(int *chips, int *mult) {
     int ranks[15];
     int suits[4];
+    int selected_indices[MAX_SELECTED];
+    int n = 0;
 
     memset(ranks, 0, sizeof(ranks));
     memset(suits, 0, sizeof(suits));
+    memset(last_scoring, 0, sizeof(last_scoring));
 
     for(int i = 0; i < HAND_SIZE; i++) {
         if(hand[i].selected && n < MAX_SELECTED) {
-            cards[n++] = hand[i];
+            selected_indices[n++] = i;
             ranks[hand[i].rank]++;
             suits[hand[i].suit]++;
         }
@@ -297,108 +343,174 @@ static PokerHand evaluate_selected(int *chips, int *mult) {
     }
 
     int pair_count = 0;
-    int three = 0;
-    int four = 0;
+    int pair_rank_1 = 0;
+    int pair_rank_2 = 0;
+    int three_rank = 0;
+    int four_rank = 0;
 
     for(int r = 2; r <= 14; r++) {
-        if(ranks[r] == 2) pair_count++;
-        if(ranks[r] == 3) three = 1;
-        if(ranks[r] == 4) four = 1;
+        if(ranks[r] == 2) {
+            pair_count++;
+
+            if(r > pair_rank_1) {
+                pair_rank_2 = pair_rank_1;
+                pair_rank_1 = r;
+            }
+            else if(r > pair_rank_2) {
+                pair_rank_2 = r;
+            }
+        }
+
+        if(ranks[r] == 3)
+            three_rank = r;
+
+        if(ranks[r] == 4)
+            four_rank = r;
     }
 
     int flush = 0;
 
     if(n == 5) {
-        for(int s = 0; s < 4; s++) {
-            if(suits[s] == 5)
+        for(int suit = 0; suit < 4; suit++) {
+            if(suits[suit] == 5) {
                 flush = 1;
+                break;
+            }
         }
     }
 
     int straight = 0;
 
     if(n == 5) {
-        int consecutive = 0;
+        int unique = 0;
 
         for(int r = 2; r <= 14; r++) {
-            if(ranks[r]) {
-                consecutive++;
-
-                if(consecutive >= 5)
-                    straight = 1;
-            } else {
-                consecutive = 0;
-            }
+            if(ranks[r])
+                unique++;
         }
 
-        /* A 2 3 4 5 */
-        if(ranks[14] &&
-           ranks[2] &&
-           ranks[3] &&
-           ranks[4] &&
-           ranks[5])
-            straight = 1;
+        if(unique == 5) {
+            int consecutive = 0;
+
+            for(int r = 2; r <= 14; r++) {
+                if(ranks[r]) {
+                    consecutive++;
+
+                    if(consecutive >= 5) {
+                        straight = 1;
+                        break;
+                    }
+                }
+                else {
+                    consecutive = 0;
+                }
+            }
+
+            /* Ace-low straight: A 2 3 4 5 */
+            if(ranks[14] &&
+               ranks[2] &&
+               ranks[3] &&
+               ranks[4] &&
+               ranks[5]) {
+                straight = 1;
+            }
+        }
     }
 
     PokerHand result;
+    int score_all = 0;
+    int scoring_rank_a = 0;
+    int scoring_rank_b = 0;
 
     if(straight && flush) {
         result = HAND_STRAIGHT_FLUSH;
         *chips = 100;
         *mult = 8;
+        score_all = 1;
     }
-    else if(four) {
+    else if(four_rank) {
         result = HAND_FOUR_KIND;
         *chips = 60;
         *mult = 7;
+        scoring_rank_a = four_rank;
     }
-    else if(three && pair_count) {
+    else if(three_rank && pair_count >= 1 && n == 5) {
         result = HAND_FULL_HOUSE;
         *chips = 40;
         *mult = 4;
+        score_all = 1;
     }
     else if(flush) {
         result = HAND_FLUSH;
         *chips = 35;
         *mult = 4;
+        score_all = 1;
     }
     else if(straight) {
         result = HAND_STRAIGHT;
         *chips = 30;
         *mult = 4;
+        score_all = 1;
     }
-    else if(three) {
+    else if(three_rank) {
         result = HAND_THREE_KIND;
         *chips = 30;
         *mult = 3;
+        scoring_rank_a = three_rank;
     }
     else if(pair_count >= 2) {
         result = HAND_TWO_PAIR;
         *chips = 20;
         *mult = 2;
+        scoring_rank_a = pair_rank_1;
+        scoring_rank_b = pair_rank_2;
     }
     else if(pair_count == 1) {
         result = HAND_PAIR;
         *chips = 10;
         *mult = 2;
+        scoring_rank_a = pair_rank_1;
     }
     else {
         result = HAND_HIGH_CARD;
         *chips = 5;
         *mult = 1;
+
+        int highest_rank = -1;
+        int highest_index = -1;
+
+        for(int i = 0; i < n; i++) {
+            int idx = selected_indices[i];
+
+            if(hand[idx].rank > highest_rank) {
+                highest_rank = hand[idx].rank;
+                highest_index = idx;
+            }
+        }
+
+        if(highest_index >= 0)
+            last_scoring[highest_index] = 1;
     }
 
-    /*
-       Add rank values of selected cards.
-       Face cards = 10, Ace = 11.
-    */
-    for(int i = 0; i < n; i++) {
-        if(cards[i].rank == 14)
-            *chips += 11;
-        else if(cards[i].rank >= 10)
-            *chips += 10;
-        else
-            *chips += cards[i].rank;
+    if(score_all) {
+        for(int i = 0; i < n; i++)
+            last_scoring[selected_indices[i]] = 1;
+    }
+    else if(result != HAND_HIGH_CARD) {
+        for(int i = 0; i < n; i++) {
+            int idx = selected_indices[i];
+            int rank = hand[idx].rank;
+
+            if(rank == scoring_rank_a ||
+               (scoring_rank_b && rank == scoring_rank_b)) {
+                last_scoring[idx] = 1;
+            }
+        }
+    }
+
+    for(int i = 0; i < HAND_SIZE; i++) {
+        if(last_scoring[i])
+            *chips += card_chip_value(hand[i].rank);
     }
 
     return result;
@@ -423,7 +535,39 @@ static const char *hand_name(PokerHand h) {
    GAME ACTIONS
    ========================================================= */
 
+static void clear_last_result(void) {
+    last_hand = HAND_NONE;
+    last_chips = 0;
+    last_mult = 0;
+    last_gain = 0;
+    memset(last_scoring, 0, sizeof(last_scoring));
+}
+
+static void start_blind(int advance_blind) {
+    if(advance_blind) {
+        blind_number++;
+        blind_target += 200;
+    }
+
+    score = 0;
+    hands_left = 4;
+    discards_left = 3;
+    selected_count = 0;
+    cursor = 0;
+    round_state = ROUND_PLAYING;
+
+    clear_last_result();
+
+    create_deck();
+    shuffle_deck();
+    deal_hand();
+    sort_hand_by_rank();
+}
+
 static void toggle_card(void) {
+    if(round_state != ROUND_PLAYING)
+        return;
+
     if(hand[cursor].selected) {
         hand[cursor].selected = 0;
         selected_count--;
@@ -435,17 +579,32 @@ static void toggle_card(void) {
 }
 
 static void discard_cards(void) {
+    if(round_state != ROUND_PLAYING)
+        return;
+
     if(selected_count == 0)
         return;
 
     if(discards_left <= 0)
         return;
 
+    memset(last_scoring, 0, sizeof(last_scoring));
+
     replace_selected();
     discards_left--;
 }
 
 static void play_hand(void) {
+    if(round_state == ROUND_CLEARED) {
+        start_blind(1);
+        return;
+    }
+
+    if(round_state == ROUND_FAILED) {
+        start_blind(0);
+        return;
+    }
+
     if(selected_count == 0)
         return;
 
@@ -459,17 +618,31 @@ static void play_hand(void) {
 
     hands_left--;
 
+    /*
+       Keep scoring flags long enough for the result,
+       then replace the played cards.
+    */
+    int scoring_ranks[HAND_SIZE];
+    memset(scoring_ranks, 0, sizeof(scoring_ranks));
+
+    for(int i = 0; i < HAND_SIZE; i++) {
+        if(last_scoring[i])
+            scoring_ranks[i] = 1;
+    }
+
     replace_selected();
 
-    if(score >= blind_target) {
-        blind_target += 200;
-        score = 0;
-        hands_left = 4;
-        discards_left = 3;
+    /*
+       New cards should not inherit the previous hand highlight.
+       Result remains visible in HUD.
+    */
+    memset(last_scoring, 0, sizeof(last_scoring));
 
-        create_deck();
-        shuffle_deck();
-        deal_hand();
+    if(score >= blind_target) {
+        round_state = ROUND_CLEARED;
+    }
+    else if(hands_left <= 0) {
+        round_state = ROUND_FAILED;
     }
 }
 
@@ -509,60 +682,78 @@ static void draw_suit(float x, float y,
                       Suit suit,
                       float scale,
                       float z) {
-
     uint32_t color =
         (suit == SUIT_HEARTS ||
          suit == SUIT_DIAMONDS)
         ? 0xffdc3434
         : 0xff202020;
 
-    /*
-       Temporary abstract suit symbols.
-       We'll replace these with actual bitmap art later.
-    */
+    static const uint8_t heart[5] = {
+        0x0a, /* 01010 */
+        0x1f, /* 11111 */
+        0x1f,
+        0x0e, /* 01110 */
+        0x04  /* 00100 */
+    };
 
-    if(suit == SUIT_DIAMONDS) {
-        draw_rect(x + scale, y,
-                  scale, scale, z, color);
+    static const uint8_t diamond[5] = {
+        0x04,
+        0x0e,
+        0x1f,
+        0x0e,
+        0x04
+    };
 
-        draw_rect(x, y + scale,
-                  scale * 3, scale, z, color);
+    static const uint8_t club[5] = {
+        0x04,
+        0x0e,
+        0x15, /* 10101 */
+        0x0e,
+        0x04
+    };
 
-        draw_rect(x + scale, y + scale * 2,
-                  scale, scale, z, color);
+    static const uint8_t spade[5] = {
+        0x04,
+        0x0e,
+        0x1f,
+        0x15,
+        0x04
+    };
+
+    const uint8_t *bitmap;
+
+    switch(suit) {
+        case SUIT_HEARTS:
+            bitmap = heart;
+            break;
+
+        case SUIT_DIAMONDS:
+            bitmap = diamond;
+            break;
+
+        case SUIT_CLUBS:
+            bitmap = club;
+            break;
+
+        case SUIT_SPADES:
+        default:
+            bitmap = spade;
+            break;
     }
-    else if(suit == SUIT_HEARTS) {
-        draw_rect(x, y,
-                  scale, scale, z, color);
 
-        draw_rect(x + scale * 2, y,
-                  scale, scale, z, color);
-
-        draw_rect(x, y + scale,
-                  scale * 3, scale, z, color);
-
-        draw_rect(x + scale, y + scale * 2,
-                  scale, scale, z, color);
-    }
-    else if(suit == SUIT_CLUBS) {
-        draw_rect(x + scale, y,
-                  scale, scale, z, color);
-
-        draw_rect(x, y + scale,
-                  scale * 3, scale, z, color);
-
-        draw_rect(x + scale, y + scale * 2,
-                  scale, scale * 2, z, color);
-    }
-    else {
-        draw_rect(x + scale, y,
-                  scale, scale, z, color);
-
-        draw_rect(x, y + scale,
-                  scale * 3, scale, z, color);
-
-        draw_rect(x + scale, y + scale * 2,
-                  scale, scale * 2, z, color);
+    for(int yy = 0; yy < 5; yy++) {
+        for(int xx = 0; xx < 5; xx++) {
+            if(bitmap[yy] & (1 << (4 - xx))) {
+                draw_rect(
+                    x + xx * scale,
+                    y + yy * scale,
+                    scale,
+                    scale,
+                    z,
+                    color
+                );
+            }
+        }
     }
 }
 
@@ -659,6 +850,24 @@ static void render_hud(void) {
         3,
         4,
         0xff9bc7b1
+    );
+
+    draw_text(
+        230, 57,
+        "BLIND",
+        2,
+        4,
+        0xff82978d
+    );
+
+    int_to_string(blind_number, buf);
+
+    draw_text(
+        300, 57,
+        buf,
+        2,
+        4,
+        0xffffffff
     );
 
     int_to_string(score, buf);
@@ -777,29 +986,79 @@ static void render_hud(void) {
         );
     }
 
-    draw_text(
-        28, 435,
-        "A SELECT",
-        2,
-        4,
-        0xffffffff
-    );
+    if(round_state == ROUND_PLAYING) {
+        draw_text(
+            28, 435,
+            "A SELECT",
+            2,
+            4,
+            0xffffffff
+        );
 
-    draw_text(
-        220, 435,
-        "X DISCARD",
-        2,
-        4,
-        0xffffffff
-    );
+        draw_text(
+            220, 435,
+            "X DISCARD",
+            2,
+            4,
+            0xffffffff
+        );
 
-    draw_text(
-        435, 435,
-        "START PLAY",
-        2,
-        4,
-        0xffffffff
-    );
+        draw_text(
+            435, 435,
+            "START PLAY",
+            2,
+            4,
+            0xffffffff
+        );
+    }
+    else if(round_state == ROUND_CLEARED) {
+        draw_rect(
+            105, 395,
+            430, 58,
+            6.0f,
+            0xee17362c
+        );
+
+        draw_text(
+            160, 407,
+            "BLIND CLEARED",
+            4,
+            7,
+            0xff55d98b
+        );
+
+        draw_text(
+            218, 435,
+            "START NEXT",
+            2,
+            7,
+            0xffffffff
+        );
+    }
+    else {
+        draw_rect(
+            105, 395,
+            430, 58,
+            6.0f,
+            0xee321b1b
+        );
+
+        draw_text(
+            175, 407,
+            "BLIND FAILED",
+            4,
+            7,
+            0xffff6c6c
+        );
+
+        draw_text(
+            210, 435,
+            "START RETRY",
+            2,
+            7,
+            0xffffffff
+        );
+    }
 }
 
 /* =========================================================
@@ -875,6 +1134,7 @@ int main(int argc, char **argv) {
     create_deck();
     shuffle_deck();
     deal_hand();
+    sort_hand_by_rank();
 
     maple_device_t *controller;
     cont_state_t *state;
