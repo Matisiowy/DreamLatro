@@ -8,6 +8,7 @@
 
 #include "game.h"
 #include "renderer.h"
+#include "vmu.h"
 
 KOS_INIT_FLAGS(INIT_DEFAULT);
 
@@ -24,6 +25,13 @@ int main(int argc, char **argv) {
     Game game;
 
     game_init(&game);
+
+    /*
+     * Dreamcast VMU LCD test.
+     * Wysyłamy ekran tylko raz przy starcie.
+     */
+    dreamlatro_vmu_init();
+    dreamlatro_vmu_show_menu();
 
     maple_device_t *controller;
     cont_state_t *state;
@@ -47,6 +55,20 @@ int main(int argc, char **argv) {
                     state->buttons;
 
                 if(
+                    (buttons & CONT_DPAD_UP) &&
+                    !(old_buttons & CONT_DPAD_UP)
+                ) {
+                    game_move_up(&game);
+                }
+
+                if(
+                    (buttons & CONT_DPAD_DOWN) &&
+                    !(old_buttons & CONT_DPAD_DOWN)
+                ) {
+                    game_move_down(&game);
+                }
+
+                if(
                     (buttons & CONT_DPAD_LEFT) &&
                     !(old_buttons & CONT_DPAD_LEFT)
                 ) {
@@ -68,17 +90,42 @@ int main(int argc, char **argv) {
                 }
 
                 if(
+                    (buttons & CONT_B) &&
+                    !(old_buttons & CONT_B)
+                ) {
+                    game_back(&game);
+                }
+
+                if(
                     (buttons & CONT_X) &&
                     !(old_buttons & CONT_X)
                 ) {
                     game_discard(&game);
                 }
 
+                /*
+                 * DreamLatro controls:
+                 *
+                 * A     confirm / select card
+                 * B     back
+                 * X     discard
+                 * Y     play hand
+                 * START quick-start from title
+                 */
+
+                if(
+                    (buttons & CONT_Y) &&
+                    !(old_buttons & CONT_Y)
+                ) {
+                    game_play(&game);
+                }
+
                 if(
                     (buttons & CONT_START) &&
                     !(old_buttons & CONT_START)
                 ) {
-                    game_play(&game);
+                    if(game.screen == SCREEN_MENU)
+                        game_play(&game);
                 }
 
                 old_buttons = buttons;

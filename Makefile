@@ -9,7 +9,8 @@ OBJS = \
 	src/shop.o \
 	src/scoring.o \
 	src/renderer.o \
-	src/texture.o
+	src/texture.o \
+	src/vmu.o
 
 ASSET_OBJS = \
 	jokers_atlas.o \
