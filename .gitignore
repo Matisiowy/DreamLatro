@@ -1,14 +1,14 @@
 *.elf
 *.o
-*.bin
-*.iso
 *.cdi
-*.gdi
-build/
-dist/
-.DS_Store
-.vscode/
-.idea/
-*.bak
-*~
-src/main-v002.c
+*.iso
+disc_data/
+__pycache__/
+
+# DreamLatro build outputs
+*.elf
+*.o
+*.cdi
+*.iso
+disc_data/
+__pycache__/

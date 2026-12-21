@@ -1,0 +1,8 @@
+CHILL - Lofi Jazz / FREE MUSIC : Ambient LoFi Jazz
+Music: RUSTED MUSIC STUDIO
+Source: https://rustedstudio.itch.io/free-music-ambient-lofi-jazz-mp3-midi
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: transcoded to 22050 Hz stereo PCM16; debug excerpt from Americano
+trimmed and faded. Adapted music is distributed under CC BY-SA 4.0.
+The game code and unrelated game assets are separate works.

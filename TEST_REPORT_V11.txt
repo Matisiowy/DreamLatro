@@ -1,0 +1,47 @@
+Texture 0: 512x512, 524288 bytes
+Texture 3: 1024x512, 1048576 bytes
+Texture 4: 512x256, 262144 bytes
+Texture 1: 1024x512, 1048576 bytes
+Texture 2: 1024x512, 1048576 bytes
+PASS: seed reproducibility, independent RNG, checkpoint codec, failed write rollback, corrupt slot fallback, terminal save
+PASS: ring wrap, deck inspector, Joker order, pause tabs + LCD, x4 score consistency
+PASS: cache choice/lock, VMU Trace game and record
+PASS: 32 origin/difficulty combos, 120 deck recycles, all 50 Joker scoring paths, shop upgrades/sell/reroll, collection persistence, victory/endless
+PASS: eight boss paths, scoring preview and animated totals agree
+Simulation: simple greedy agent completed 10/16 Cruise seeds; max ante 8 (not a human balance test)
+Texture 3: 1024x512, 1048576 bytes
+Texture 1: 1024x512, 1048576 bytes
+Texture 2: 1024x512, 1048576 bytes
+Texture 3: 1024x512, 1048576 bytes
+PASS audio mock: 19 effects loaded, 32 plays, 270 stream polls, 3 exact loop wraps
+PASS: 301 frames, peak 993 quads, peak texture allocation 2883584 bytes, zero leaked bytes
+
+PASS: threaded reader + AICA poll mock, main-thread stall 600ms, manual track switch, queued SFX, no underruns
+PASS: 5 native pages, exact ARGB4444 pixels, 99 non-overlapping UI regions, 30 menu regions, existing UV ranges
+
+01 Americano 205.3s
+02 Apple Pie 175.1s
+03 Bagels 182.9s
+04 Café Frappé 252.1s
+05 Cappuccino 170.2s
+06 Caramel Macchiato 244.6s
+07 Carrot Cake 139.9s
+08 Champagne 179.3s
+09 Chantilly 314.3s
+10 Chocolate 202.3s
+11 Coffee Liqueur 201.2s
+12 Cookie 155.0s
+13 Creamer 172.5s
+14 Croissant 203.5s
+15 Decaffeinato 201.2s
+16 Donut 194.3s
+17 Latte Coco 211.2s
+18 Latte Macchiato 170.8s
+19 Metropolitan 172.2s
+20 Milkshake 148.5s
+21 Mocaccino 240.0s
+22 Sofa 151.3s
+23 Vanilla Shake 199.8s
+23 tracks, 377.5 MiB
+
+Native SH4, CDI, Flycast and hardware NOT TESTED.
